@@ -130,7 +130,12 @@ dialog#modal.page-detail[open]{z-index:21;background:#fff5dcf5;box-shadow:0 14px
 .eventfacts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .eventfacts span{padding:4px 9px;border:1px solid #c8b48e;border-radius:4px;font-size:14px;background:#faedcf}
 .pill[data-cat="Tech"]:not(.active){color:#90381c;border-color:#b1774d;background:#fbebc9}
-.meta a.goToEvent{color:#185047;font-weight:650;text-decoration:underline;text-underline-offset:3px;padding:3px 0;position:relative;z-index:1}.meta a.goToEvent:hover{color:#983e22}</style>
+.meta a.goToEvent{color:#185047;font-weight:650;text-decoration:underline;text-underline-offset:3px;padding:3px 0;position:relative;z-index:1}.meta a.goToEvent:hover{color:#983e22}@media(max-width:760px){
+ #week button{flex-direction:column;align-items:center;justify-content:center;gap:0;min-width:0;min-height:48px;padding:7px 0;line-height:1.2;font-size:clamp(12px,3.4vw,15px);white-space:nowrap}
+ #week button small{font-size:clamp(10px,2.85vw,12px);margin-top:3px}
+ #week button span{font-size:11px;margin-top:3px}
+}
+</style>
 <main>
 <nav><div class="logo"><svg viewBox="0 0 56 56" aria-hidden="true" fill="#124440" stroke="#143d38" stroke-width="1.5" stroke-linejoin="round"><path d="M10 54l13-13h10l13 13M20 54l5-12h6l5 12" fill="none"/><path d="M18 8V4h20v4M8 11Q28-1 48 11l4 4H4Z"/><path d="M7 15h42v25H7z" fill="#fcdf97"/><path d="M4 16h48M8 17h40v3H8zM8 29h40v11H8z" fill="#b93f23"/><path d="M15 17v22M41 17v22M7 28h42M6 39h44v4H6ZM11 44h34v3H11Z"/><rect x="18" y="13" width="20" height="23" rx="2" fill="#bd4228"/><path fill="#fff1c9" d="M21 16h14v12H21z"/><path d="M28 16v12M11 17v11M45 17v11"/><circle cx="28" cy="34" r="4" fill="#fff1c9"/><path stroke="#b43b23" d="M1 17h3M52 17h3M28 0v3"/></svg>Daytrip</div><div class="right"><button id="about">Sources & notes</button><button class="saveTab" id="saved"></button></div></nav>
 <section class="hero"><svg class="bay" viewBox="0 0 860 320" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -385,6 +390,7 @@ if(row)detail(events.find(e=>e.id===row.dataset.id))
 // Each history entry owns its browse context. Keep searches out of shared URLs.
 history.scrollRestoration='manual';
 const fields=['q','when','area','source','cost','status','sort'];
+const resumeKey='daytrip:browse:'+location.pathname;
 function remember(){
  const browse={
   date:labels[day],mode,district,only,cat,limit,
@@ -395,10 +401,15 @@ function remember(){
   tabs:document.querySelector('.tabs')?.scrollLeft||0,
   detailY:returnView?scrollY:0
  };
- history.replaceState({...history.state,browse},'');
+ // Some mobile browsers discard history state when restoring a tab.
+ try{sessionStorage.setItem(resumeKey,JSON.stringify(browse))}catch{}
+ try{history.replaceState({...history.state,browse},'')}catch{}
 }
 function restoreBrowse(){
- const resume=history.state?.browse;
+ let resume=history.state?.browse;
+ if(!resume&&performance.getEntriesByType('navigation')[0]?.type==='reload'){
+  try{resume=JSON.parse(sessionStorage.getItem(resumeKey))}catch{}
+ }
  const deep=allEvents.find(e=>'#event-'+e.id===location.hash);
  const i=labels.indexOf(resume?.date);
  if(i>=0&&(!deep||deep.day===i)){
@@ -442,6 +453,7 @@ document.addEventListener('scroll',()=>{
  clearTimeout(scrollTimer);
  scrollTimer=setTimeout(remember,180);
 },{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)remember()});
 window.addEventListener('pagehide',()=>{clearTimeout(scrollTimer);remember()});
 restoreBrowse();
 </script><!-- Copyright 2023 The Playwrite Project Authors (https://github.com/TypeTogether/Playwrite)
