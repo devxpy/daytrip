@@ -1,6 +1,6 @@
 # Daytrip San Francisco
 
-A snapshot of 1,057 San Francisco event listings for December 26, 2026 through January 1, 2027. Browse photos, filter events, explore the map or calendar, and open source listings to confirm times and prices. Bookmarks stay in the visitor’s browser.
+A snapshot of 1,061 San Francisco event listings for December 26, 2026 through January 1, 2027. Browse photos, filter events, explore the map or calendar, and open source listings to confirm times and prices. Bookmarks stay in the visitor’s browser.
 
 ## Run locally
 
