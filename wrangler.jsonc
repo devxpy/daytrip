@@ -1,8 +1,9 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "daytrip-sf-20261226",
+  "name": "daytrip",
   "compatibility_date": "2026-12-25",
   "workers_dev": true,
   "preview_urls": false,
-  "assets": { "directory": "./public" }
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "daytrip.devxpy.com", "custom_domain": true }]
 }
