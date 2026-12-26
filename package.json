@@ -1,0 +1,14 @@
+{
+  "name": "daytrip-sf-20261226",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  },
+  "scripts": {
+    "check": "wrangler deploy --dry-run"
+  }
+}
