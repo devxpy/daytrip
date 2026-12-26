@@ -236,7 +236,7 @@ function chooseDistrict(name){
  next.content.querySelector('.topside').remove();
  side.querySelectorAll('.mini').forEach(btn=>btn.remove());
  side.append(next.content);
- side.scrollTop=0;
+ side.scrollTop=0;remember();
 }
 const shownTimes=e=>e.times.filter(t=>!val('when')||period(t)===val('when'));
 function calendar(){
@@ -302,7 +302,7 @@ const order=$('sort').selectedIndex;
 list.sort((a,b)=>(order===3?a.name.localeCompare(b.name):order===2?num(a)-num(b):order===1?times(b).at(-1)-times(a).at(-1):0)||times(a)[0]-times(b)[0]||a.name.localeCompare(b.name));
 $('count').textContent=list.length+(only?' saved':' event'+(list.length===1?'':'s'));
 $('rows').innerHTML=list.slice(0,limit).map(e=>'<article class="row" data-id="'+e.id+'"><div class="times">'+times(e).map(clock).map((x,i)=>i?'<small>'+x+'</small>':x).join('')+'</div>'+cover(e)+'<div class="mid"><button class="title">'+esc(e.name)+'</button><div class="sub">'+icon(pin,14)+esc(e.venue+(e.area&&!e.venue.toLowerCase().includes(e.area.toLowerCase())?' · '+e.area:''))+'</div><div class="meta"><span>'+e.cat+'</span>'+(e.tech?'<span>Tech</span>':'')+'<span>'+uniq(e.links.map(src)).join(' + ')+'</span>'+shortcut(e)+'</div></div><div class="rightcol">'+tag(e)+'</div>'+saveBtn(e)+'</article>').join('')||'<div class="empty">'+(only&&!saved.size?'Bookmark events to build your day.':'No matches. Try removing a filter.')+'</div>';
-$('more').hidden=list.length<=limit;$('more').textContent='Show '+Math.min(32,list.length-limit)+' more  ↓';switchView();
+$('more').hidden=list.length<=limit;$('more').textContent='Show '+Math.min(32,list.length-limit)+' more  ↓';switchView();remember();
 }
 document.querySelectorAll('[data-mode]').forEach((b,i)=>b.insertAdjacentHTML('afterbegin',icon(['M4 6H20M4 12H20M4 18H20','M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21','M3 4H21V21H3ZM3 9H21M7 2V6M17 2V6'][i],16)));
 const modal=$('modal');
@@ -325,8 +325,9 @@ function show(s,id){
  modal.innerHTML='<button class="x" aria-label="Close">×</button><div class="scrollpaper" tabindex="0">'+s+'</div>';
  const heading=modal.querySelector('h2');heading.id='dialog-heading';modal.setAttribute('aria-labelledby',heading.id);
  if(id){
+  if(history.state?.daytripDetail!==id)remember();
   returnView={y:window.scrollY,focus:document.activeElement};
-  if(history.state?.daytripDetail!==id)history.pushState({daytripDetail:id},'','#event-'+id);
+  if(history.state?.daytripDetail!==id)history.pushState({browse:history.state?.browse,daytripDetail:id},'','#event-'+id);
   const m=document.querySelector('main');m.style.top=-returnView.y+'px';m.inert=true;
   modal.classList.add('page-detail');
   modal.querySelector('.scrollpaper').removeAttribute('tabindex');
@@ -380,9 +381,69 @@ if(b?.dataset.save){let k=b.dataset.save;if(saved.has(k))saved.delete(k);else sa
  if(stamp){stamp.outerHTML=saveBtn(item);modal.querySelector('.star').focus({preventScroll:true})}
 }return}
 if(row)detail(events.find(e=>e.id===row.dataset.id))
-});render();
-const deepLink=allEvents.find(e=>'#event-'+e.id===location.hash);
-if(deepLink){chooseDay(deepLink.day);history.replaceState(null,'',location.pathname+location.search);detail(deepLink)}
+});
+// Each history entry owns its browse context. Keep searches out of shared URLs.
+history.scrollRestoration='manual';
+const fields=['q','when','area','source','cost','status','sort'];
+function remember(){
+ const browse={
+  date:labels[day],mode,district,only,cat,limit,
+  fields:Object.fromEntries(fields.map(id=>[id,val(id)])),
+  expanded:!$('extra').hidden,hide:$('hide').checked,sure:$('sure').checked,
+  y:returnView?.y??scrollY,side:document.querySelector('.mapbox .side')?.scrollTop||0,
+  chips:$('chips').scrollLeft,week:$('week').scrollLeft,
+  tabs:document.querySelector('.tabs')?.scrollLeft||0,
+  detailY:returnView?scrollY:0
+ };
+ history.replaceState({...history.state,browse},'');
+}
+function restoreBrowse(){
+ const resume=history.state?.browse;
+ const deep=allEvents.find(e=>'#event-'+e.id===location.hash);
+ const i=labels.indexOf(resume?.date);
+ if(i>=0&&(!deep||deep.day===i)){
+  day=i;
+  if(['List','Map','Calendar'].includes(resume.mode))mode=resume.mode;
+  if(zones.some(z=>z[0]===resume.district)||resume.district==='Area unclear')district=resume.district;
+  if(resume.cat==='Tech'||Object.hasOwn(art,resume.cat))cat=resume.cat;
+  if(Number.isInteger(resume.limit))limit=Math.max(32,Math.min(resume.limit,allEvents.length));
+  only=!!resume.only;
+  for(const id of fields){
+   const el=$(id),value=resume.fields?.[id];
+   if(typeof value==='string'&&(id==='q'||Array.from(el.options).some(o=>o.value===value)))el.value=value;
+  }
+  $('extra').hidden=!resume.expanded;
+  $('filters').setAttribute('aria-expanded',String(!$('extra').hidden));
+  $('hide').checked=!!resume.hide;
+  $('sure').checked=!!resume.sure;
+ }else if(deep)day=deep.day;
+ events=allEvents.filter(e=>e.day===day);
+ render(false);
+ if(i===day){
+  const side=document.querySelector('.mapbox .side'),tabs=document.querySelector('.tabs');
+  if(side)side.scrollTop=resume.side||0;
+  if(tabs)tabs.scrollLeft=resume.tabs||0;
+  $('chips').scrollLeft=resume.chips||0;
+  $('week').scrollLeft=resume.week||0;
+  window.scrollTo(0,resume.y||0);
+ }
+ if(deep){
+  // A pasted link needs a list entry beneath it. Reload already has one.
+  if(history.state?.daytripDetail!==deep.id)history.replaceState({browse:history.state?.browse},'',location.pathname+location.search);
+  detail(deep);
+  if(i===day)window.scrollTo(0,resume.detailY||0);
+ }else if(history.state?.daytripDetail){
+  history.replaceState({browse:history.state.browse},'',location.pathname+location.search);
+ }
+ remember();
+}
+let scrollTimer;
+document.addEventListener('scroll',()=>{
+ clearTimeout(scrollTimer);
+ scrollTimer=setTimeout(remember,180);
+},{capture:true,passive:true});
+window.addEventListener('pagehide',()=>{clearTimeout(scrollTimer);remember()});
+restoreBrowse();
 </script><!-- Copyright 2023 The Playwrite Project Authors (https://github.com/TypeTogether/Playwrite)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
